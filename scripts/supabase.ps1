@@ -17,10 +17,13 @@
     deploy        submit-application Edge Function'ını yayınlar.
     smoke-test    Edge Function'a uçtan uca test istekleri gönderir (.env.local okunur).
                   Tarih kapalıyken 403 beklemek için -ExpectClosed ekleyin.
+    db-push       supabase/migrations altındaki yeni migration'ları uzak veritabanına uygular.
+    admin-smoke-test  Hoca paneli API'lerinin oturumsuz isteklere kapalı (401/403) olduğunu test eder.
+                  .env.admin.local içinde ADMIN_PASSWORD varsa giriş yapılmış okumayı da dener.
 #>
 param(
   [Parameter(Mandatory = $true, Position = 0)]
-  [ValidateSet('login', 'projects', 'secrets-test', 'secrets-live', 'secrets-list', 'env-local', 'deploy', 'smoke-test')]
+  [ValidateSet('login', 'projects', 'secrets-test', 'secrets-live', 'secrets-list', 'env-local', 'deploy', 'smoke-test', 'db-push', 'admin-smoke-test')]
   [string]$Task,
   [string]$ProjectRef = 'jkzxomgdhlnowzixdgqe',
   [string]$LiveOrigin,
@@ -185,7 +188,63 @@ try {
       Write-Host '.env.local oluşturuldu (service_role anahtarı içermez).' -ForegroundColor Green
     }
 
-    'deploy' { Invoke-Supabase functions deploy submit-application --project-ref $ProjectRef }
+    'deploy' { Invoke-Supabase functions deploy submit-application "--remote=$ProjectRef" --yes }
+
+    # Migration'lar yalnızca ekleme/kopyalama yapar; mevcut başvuru verisi silinmez.
+    'db-push' { Invoke-Supabase db push "--remote=$ProjectRef" --yes }
+
+    'admin-smoke-test' {
+      Add-Type -AssemblyName System.Net.Http
+      $envFile = Read-EnvFile (Join-Path $projectRoot '.env.local')
+      $baseUrl = $envFile['VITE_SUPABASE_URL']; $apiKey = $envFile['VITE_SUPABASE_ANON_KEY']
+      if (-not $baseUrl -or -not $apiKey) { throw '.env.local içinde VITE_SUPABASE_URL ve VITE_SUPABASE_ANON_KEY gerekli.' }
+      $baseUrl = $baseUrl.TrimEnd('/')
+      $client = New-Object System.Net.Http.HttpClient
+      $script:failures = 0
+
+      function Call([string]$Method, [string]$Path, [string]$Key, [string]$Bearer, [string]$Body) {
+        $req = New-Object System.Net.Http.HttpRequestMessage((New-Object System.Net.Http.HttpMethod($Method)), "$baseUrl$Path")
+        if ($Key) { $req.Headers.Add('apikey', $Key) }
+        if ($Bearer) { $req.Headers.Add('Authorization', "Bearer $Bearer") }
+        if (-not [string]::IsNullOrEmpty($Body)) { $req.Content = New-Object System.Net.Http.StringContent($Body, [Text.Encoding]::UTF8, 'application/json') }
+        $res = $client.SendAsync($req).GetAwaiter().GetResult()
+        return [pscustomobject]@{ Status = [int]$res.StatusCode; Body = $res.Content.ReadAsStringAsync().GetAwaiter().GetResult() }
+      }
+      function Expect([string]$Name, $Res, [int[]]$Expected) {
+        if ($Expected -contains $Res.Status) { Write-Host "[OK]   $Name -> $($Res.Status)" -ForegroundColor Green }
+        else { $script:failures++; Write-Host "[HATA] $Name -> $($Res.Status) (beklenen: $($Expected -join '/')) $($Res.Body)" -ForegroundColor Red }
+      }
+
+      $denied = 401, 403
+      Expect 'Anahtarsız başvuru okuma' (Call 'GET' '/rest/v1/applications?select=id&limit=1' $null $null $null) $denied
+      Expect 'Öğrenci (anon) başvuru okuma' (Call 'GET' '/rest/v1/applications?select=id&limit=1' $apiKey $null $null) $denied
+      Expect 'Öğrenci (anon) doğrudan başvuru ekleme' (Call 'POST' '/rest/v1/applications' $apiKey $null '{"ad_soyad":"x"}') $denied
+      Expect 'Öğrenci (anon) profil okuma' (Call 'GET' '/rest/v1/profiles?select=id' $apiKey $null $null) $denied
+      Expect 'Öğrenci (anon) soru ekleme' (Call 'POST' '/rest/v1/form_fields' $apiKey $null '{"key":"hack_test","label":"hack test"}') $denied
+      Expect 'Öğrenci (anon) soru güncelleme' (Call 'PATCH' '/rest/v1/form_fields?key=eq.cevap_1' $apiKey $null '{"label":"degisti"}') $denied
+      Expect 'Öğrenci (anon) sınıf ayarı değiştirme' (Call 'PATCH' '/rest/v1/form_settings?id=eq.true' $apiKey $null '{"allowed_grades":[9]}') $denied
+      Expect 'Sahte token ile başvuru okuma' (Call 'GET' '/rest/v1/applications?select=id&limit=1' $apiKey 'gecersiz.token.degeri' $null) $denied
+      Expect 'Herkese açık form soruları okunabilir' (Call 'GET' '/rest/v1/form_fields?select=key&archived=eq.false' $apiKey $null $null) 200
+
+      $adminEnv = Read-EnvFile (Join-Path $projectRoot '.env.admin.local')
+      if ($adminEnv['ADMIN_PASSWORD']) {
+        $user = if ($adminEnv['ADMIN_USERNAME']) { $adminEnv['ADMIN_USERNAME'] } else { 'admin' }
+        $email = if ($user.Contains('@')) { $user } else { "$($user.ToLowerInvariant())@payastem.local" }
+        $login = Call 'POST' '/auth/v1/token?grant_type=password' $apiKey $null (@{ email = $email; password = $adminEnv['ADMIN_PASSWORD'] } | ConvertTo-Json -Compress)
+        Expect 'Hoca girişi' $login 200
+        if ($login.Status -eq 200) {
+          $token = ($login.Body | ConvertFrom-Json).access_token
+          Expect 'Giriş yapmış hoca başvuruları okur' (Call 'GET' '/rest/v1/applications?select=id&limit=1' $apiKey $token $null) 200
+          Expect 'Giriş yapmış hoca kaldırılmış soruları da görür' (Call 'GET' '/rest/v1/form_fields?select=key' $apiKey $token $null) 200
+        }
+        Expect 'Yanlış şifre reddedilir' (Call 'POST' '/auth/v1/token?grant_type=password' $apiKey $null (@{ email = $email; password = 'yanlis-sifre-123' } | ConvertTo-Json -Compress)) 400
+      } else {
+        Write-Warning '.env.admin.local içinde ADMIN_PASSWORD yok; giriş yapılmış testler atlandı.'
+      }
+
+      if ($script:failures -gt 0) { throw "$($script:failures) test başarısız." }
+      Write-Host 'Tüm yetki testleri geçti.' -ForegroundColor Green
+    }
 
     'smoke-test' {
       Add-Type -AssemblyName System.Net.Http
@@ -217,7 +276,7 @@ try {
       $valid = [ordered]@{
         tc_kimlik_no = $tc; ad_soyad = 'Duman Testi'; okul = 'Test Lisesi'; sinif = '10'; ilce = 'Payas'
         ogrenci_telefon = '05000000000'; veli_ad_soyad = 'Veli Testi'; veli_telefon = '05000000001'; lgs_puani = 400
-        cevap_1 = 'test yaniti'; cevap_2 = 'test yaniti'; cevap_3 = 'test yaniti'; cevap_4 = ''; deneyim = 'yok'
+        answers = @{ cevap_1 = 'test yaniti'; cevap_2 = 'test yaniti'; cevap_3 = 'test yaniti' }; deneyim = 'yok'
         taahhut_katilim = $true; veli_izni = $true; ulasim_beyani = $true; kvkk_onay = $true
         turnstile_token = 'XXXX.DUMMY.TOKEN.XXXX'
       }

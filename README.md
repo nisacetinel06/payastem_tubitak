@@ -70,3 +70,21 @@ Gerçek başvuru aralığı sunucuda Türkiye saatiyle 1 Şubat 2027 00.00 ile 1
 
 Kimlik no ve telefon alanları tarayıcı geçici kaydına dahil edilmez; sayfa yenilenince bunlar tekrar girilir. Referans kodu yalnızca sayfanın geçerli görünümünde tutulur ve yenilemede kaybolur. Uygulamada analitik, reklam pikseli veya başvuru bilgisi loglama yoktur. Turnstile servisi doğrulama amacıyla Cloudflare'a bağlanır. Google Fonts çağrısı kullanılmaz; fontlar sistemden seçilir.
  
+## Hoca paneli (`/admin`)
+
+Hocalar `/admin/login` adresinden ortak hesapla giriş yapar; başvuruları listeler/arar, detayını görür, form sorularını ekler/düzenler/siler/sıralar ve başvurabilecek sınıfları kısıtlar.
+
+- **Yetki sunucudadır:** Supabase RLS yalnızca `profiles` tablosunda kaydı olan hesaba başvuru okuma ve form düzenleme izni verir. Oturumsuz veya öğrenci (anon) istekleri `401` alır. Öğrenci başvuruları okuyamaz; yalnızca `submit-application` Edge Function'ı üzerinden ekleyebilir.
+- **Şifre:** Supabase Auth'ta bcrypt ile hash'li saklanır. Dışarıdan kayıt kapalı olmalıdır (aşağıda).
+- **Soru silme = arşivleme:** Silinen soruya daha önce verilmiş yanıtlar `applications.answers` içinde kalır ve detayda "kaldırılmış soru" etiketiyle görünür.
+
+Kurulum (bir kez):
+
+1. `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\supabase.ps1 db-push` — migration'ı uygular (veri silmez).
+2. `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\supabase.ps1 deploy` — güncel Edge Function'ı yayınlar.
+3. `.env.admin.example` dosyasını `.env.admin.local` olarak kopyalayın, `SUPABASE_SERVICE_ROLE_KEY` ve `ADMIN_PASSWORD` değerlerini doldurun (git'e gönderilmez).
+4. `.\scripts\run.ps1 seed-admin` — hesabı oluşturur (tekrar çalıştırmak şifreyi günceller).
+5. Supabase panelinde **Authentication → Sign In / Providers → "Allow new users to sign up"** seçeneğini kapatın.
+6. `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\supabase.ps1 admin-smoke-test` — oturumsuz erişimin kapalı olduğunu doğrular.
+
+Vercel'de `/admin` adresleri `vercel.json` ile uygulamaya yönlendirilir.

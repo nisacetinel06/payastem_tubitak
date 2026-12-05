@@ -1,5 +1,5 @@
 param(
-  [ValidateSet('install', 'dev', 'build', 'test')]
+  [ValidateSet('install', 'dev', 'build', 'test', 'seed-admin')]
   [string]$Task = 'dev'
 )
 
