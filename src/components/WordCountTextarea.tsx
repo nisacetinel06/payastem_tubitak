@@ -1,0 +1,4 @@
+import { useId } from 'react'
+import { countWords } from '../lib/validators'
+type Props = { label: string; name: string; value: string; onChange: (value: string) => void; error?: string; required?: boolean }
+export function WordCountTextarea({label,name,value,onChange,error,required}:Props){const id=useId();const count=countWords(value);return <div className="field"><label htmlFor={id}>{label}{required&&<span className="required"> *</span>}</label><textarea id={id} name={name} value={value} onChange={e=>onChange(e.target.value)} rows={3} placeholder="Yanıtınızı buraya yazın…" aria-invalid={!!error} aria-describedby={`${id}-error ${id}-count`}/><div className={`field-foot ${count>100?'over-limit':''}`}><span id={`${id}-error`} className="error" aria-live="polite">{error}</span><span id={`${id}-count`} aria-live="polite">{count}/100 kelime</span></div></div>}

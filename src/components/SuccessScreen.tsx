@@ -1,0 +1,2 @@
+import { Check, Leaf } from 'lucide-react'
+export function SuccessScreen({reference}:{reference:string}){return <section className="success" aria-live="polite"><span className="success-icon"><Check size={30}/></span><p className="eyebrow">BAŞVURUNUZ ALINDI</p><h2>Harika bir keşif yolculuğu başlıyor.</h2><p>Başvurunuz başarıyla kaydedildi. Referans kodunuzu not edebilirsiniz.</p><div className="reference"><span>Başvuru referans kodu</span><strong>{reference}</strong></div><p className="success-note"><Leaf size={17}/> Bu kod yalnızca bu oturumda gösterilir.</p></section>}
