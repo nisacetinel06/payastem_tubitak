@@ -1,4 +1,4 @@
-import { CalendarDays, MapPin, Users, Clock3, Sprout, ArrowDown, GraduationCap } from 'lucide-react'
+import { CalendarDays, MapPin, Users, Clock3, Sprout, ArrowDown, GraduationCap, Phone, Mail, Instagram } from 'lucide-react'
 
 const days = [
   ['1. Gün', 'PayaStem Yapay Zeka Merkezi', 'Veriyi hisset, anla, keşfet. Araştırma sorusu hakkında veri topla; veri topluluğunun grafiklerini çiz ve anlamlandır.'],
@@ -65,6 +65,19 @@ export function InfoPanel({ onApply }: { onApply: () => void }) {
             ))}
           </ol>
           <div className="arrival"><MapPin size={18} /><span>Her gün saat <b>09.30'da</b> PayaStem Yapay Zeka Merkezi'nde olunacaktır.</span></div>
+        </section>
+
+        <section className="contact" aria-labelledby="contact-title">
+          <div className="contact-copy">
+            <span className="eyebrow">İLETİŞİM</span>
+            <h2 id="contact-title">Sorunuz mu var? Bize ulaşın</h2>
+            <p>Başvuru ve program hakkındaki sorularınız için bizimle iletişime geçebilir, çalışmalarımızı Instagram'dan takip edebilirsiniz.</p>
+          </div>
+          <ul className="contact-list">
+            <li><a href="tel:+905478313151"><span><Phone size={18} /></span><div><small>Telefon</small><strong>0547 831 31 51</strong></div></a></li>
+            <li><a href="mailto:info@payastem.com"><span><Mail size={18} /></span><div><small>E-posta</small><strong>info@payastem.com</strong></div></a></li>
+            <li><a href="https://www.instagram.com/cevrededektifleri/" target="_blank" rel="noopener noreferrer"><span className="insta"><Instagram size={18} /></span><div><small>Instagram</small><strong>@cevrededektifleri</strong></div></a></li>
+          </ul>
         </section>
       </div>
     </header>
