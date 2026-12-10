@@ -1,4 +1,5 @@
 import { CalendarDays, MapPin, Users, Clock3, Sprout, ArrowDown, GraduationCap, Phone, Mail, Instagram } from 'lucide-react'
+import { asset } from '../lib/basePath'
 
 const days = [
   ['1. Gün', 'PayaStem Yapay Zeka Merkezi', 'Veriyi hisset, anla, keşfet. Araştırma sorusu hakkında veri topla; veri topluluğunun grafiklerini çiz ve anlamlandır.'],
@@ -31,10 +32,10 @@ export function InfoPanel({ onApply }: { onApply: () => void }) {
           </div>
           <div className="hero-media">
             <figure className="hero-image">
-              <img src="/gorseller/sehir-sensor.png" alt="Fabrika dumanını ölçen bir sensör ve verileri işleyen yapay zekâ ağı" width={1136} height={776} />
+              <img src={asset('gorseller/sehir-sensor.png')} alt="Fabrika dumanını ölçen bir sensör ve verileri işleyen yapay zekâ ağı" width={1136} height={776} />
             </figure>
             <figure className="hero-inset">
-              <img src="/gorseller/veri-analizi.png" alt="Büyüteç altında çevre verisi grafiği ve bir mikroçip" width={1133} height={836} loading="lazy" />
+              <img src={asset('gorseller/veri-analizi.png')} alt="Büyüteç altında çevre verisi grafiği ve bir mikroçip" width={1133} height={836} loading="lazy" />
             </figure>
             <div className="hero-badge">
               <span><GraduationCap size={18} /></span>

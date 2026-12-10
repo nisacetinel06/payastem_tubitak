@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { ArrowDown, ArrowLeft, ArrowUp, Check, FileText, LockKeyhole, LogOut, Plus, RotateCcw, Save, Search, Settings, Sprout, Trash2 } from 'lucide-react'
 import { adminDb, usernameToEmail } from './adminClient'
 import { allGrades, districts } from '../lib/validators'
+import { appPath, fullPath } from '../lib/basePath'
 import './admin.css'
 
 // Yetki kontrolü sunucudadır (Supabase RLS: yalnızca profiles kaydı olan hesap okur/yazar).
@@ -36,10 +37,10 @@ async function isStaff(userId: string) {
 }
 
 export default function AdminApp() {
-  const [route, setRoute] = useState<Route>(() => parseRoute(location.pathname))
+  const [route, setRoute] = useState<Route>(() => parseRoute(appPath(location.pathname)))
   const [auth, setAuth] = useState<'checking' | 'out' | 'in'>('checking')
   const go = useCallback((r: Route, replace = false) => {
-    const path = routePath(r)
+    const path = fullPath(routePath(r))
     if (location.pathname !== path) history[replace ? 'replaceState' : 'pushState'](null, '', path)
     setRoute(r)
     window.scrollTo(0, 0)
@@ -48,7 +49,7 @@ export default function AdminApp() {
   useEffect(() => {
     document.title = 'Yönetim Paneli | PayaStem'
     const robots = document.createElement('meta'); robots.name = 'robots'; robots.content = 'noindex,nofollow'; document.head.appendChild(robots)
-    const onPop = () => setRoute(parseRoute(location.pathname))
+    const onPop = () => setRoute(parseRoute(appPath(location.pathname)))
     window.addEventListener('popstate', onPop)
     return () => { window.removeEventListener('popstate', onPop); robots.remove() }
   }, [])
